@@ -47,7 +47,12 @@ const SETTING_GROUPS: SettingGroupSpec[] = [
       {
         key: 'dockStats',
         title: '底部平铺性能状态流',
-        description: '在底部输入栏中央展示会话规模、上下文容量、平均端到端 TPS、缓存命中率与模型累计耗时。'
+        description: '在底部输入栏中央展示会话规模、上下文容量、平均端到端 TPS、缓存命中率与模型累计耗时。可与「隐藏原生底部统计条」同时开启：此时只隐藏原生胶囊，本看板保留；两者都关闭时底部条整体不显示。'
+      },
+      {
+        key: 'hideNativeDock',
+        title: '隐藏原生底部统计条',
+        description: '隐藏 DSH 原生底部统计胶囊（会话规模 / tok 用量 / 缓存命中）。若「底部平铺性能状态流」也开启，则只隐藏原生胶囊、保留插件看板；两者都关闭时底部条整体隐藏。'
       },
       {
         key: 'contextColorAlert',
@@ -107,9 +112,25 @@ const SETTING_GROUPS: SettingGroupSpec[] = [
         description: '在输入框左下方提供供应商分类模型面板及平滑思考等级（Reasoning Effort）调节滑块。'
       },
       {
+        key: 'shortModelName',
+        title: '精简模型名称',
+        description: '开启后输入框内的模型标签只显示厂商前 2 个字符与模型前 2 个字符（如「Mo / De」），避免长名称把输入框撑变形；完整名称在鼠标悬停时显示。'
+      },
+      {
         key: 'turnDuration',
         title: '每轮回答实际耗时徽标',
         description: '在每一轮模型回复操作栏尾部常驻显示该轮端到端实际耗时。'
+      }
+    ]
+  },
+  {
+    id: 'server',
+    title: '配置同步',
+    items: [
+      {
+        key: 'serverEnabled',
+        title: '配置存服务端（跨设备恢复）',
+        description: '把主题配置写入 DSH 宿主（~/.dsh/tide-theme/server-config.json），换设备或清浏览器缓存后可自动恢复。关闭时仅保存在当前浏览器。'
       }
     ]
   },

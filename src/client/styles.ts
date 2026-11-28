@@ -183,6 +183,19 @@ body[data-dsh-tide-theme] ::selection {
   display: none !important;
 }
 
+/* 隐藏 DSH 原生底部统计条（配置：隐藏原生底部统计条）。
+   本插件的平铺 HUD 与原生胶囊共用同一个 [data-composer-dock] 容器，
+   因此按「HUD 是否启用」分两种口径：
+   · HUD 未启用 → 整个容器隐藏（原生底条彻底消失，不留空白）；
+   · HUD 已启用 → 只隐藏原生胶囊，容器保留给 HUD（两个底条不叠加）。 */
+body[data-dsh-tide-hide-native-dock]:not([data-dsh-tide-dock-stats]) [data-composer-dock] {
+  display: none !important;
+}
+
+body[data-dsh-tide-hide-native-dock][data-dsh-tide-dock-stats] [data-composer-dock] [data-composer-stat] {
+  display: none !important;
+}
+
 [data-dsh-tide-dock-left],
 [data-dsh-tide-dock-right] {
   display: inline-flex;
@@ -960,10 +973,11 @@ body[data-dsh-tide-theme] [data-dsh-tide-pill]:focus-visible {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  width: min(880px, calc(100vw - 32px));
+  /* 与「会话看板」tab 宽度对齐：两栏布局收窄到约 400px，避免两个 tab 窗体宽窄跳变 */
+  width: min(400px, calc(100vw - 32px));
   min-width: 0;
   max-width: calc(100vw - 32px);
-  max-height: min(480px, 100vh - 96px);
+  max-height: min(520px, 100vh - 96px);
 }
 
 [data-dsh-tide-popup-head] {
@@ -996,10 +1010,11 @@ body[data-dsh-tide-theme] [data-dsh-tide-pill]:focus-visible {
 }
 
 [data-dsh-tide-grid-columns] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px;
+  /* 供应商由 4 列改为 2 列：与看板 tab 的宽度接近，减少切换时的尺寸跳变 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
   min-height: 0;
 }
 
@@ -1007,7 +1022,7 @@ body[data-dsh-tide-theme] [data-dsh-tide-pill]:focus-visible {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  min-width: min(160px, 100%);
+  min-width: 0;
   max-width: 260px;
   flex: 1 1 170px;
 }

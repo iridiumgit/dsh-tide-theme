@@ -30,7 +30,7 @@ import { withFallback } from './locale-fallback'
 import { createDockControl, createModelSeat } from './dock-control'
 import { createPluginSettings } from './plugin-settings'
 import { readKnownProviders, recordKnownProviders, resolveWorkspaceId } from './provider-binding'
-import { loadSimplifyConfig, onSimplifyConfigChange } from './plugin-config'
+import { loadSimplifyConfig, onSimplifyConfigChange, bootstrapServerConfig } from './plugin-config'
 import type { DockShared, H, ReactHooks } from './dock-shared'
 import type { ModelDirectories } from './model-directory'
 import type { PermissionSession } from './permission-control'
@@ -630,6 +630,8 @@ export function apply(ctx: ClientCtx): void {
   // 每次激活打印一次构建标记，并写到 <html> 上：重启后仍看不到新样式时，
   // 先确认运行的是不是最新构建，而不是继续怀疑功能本身。
   console.info(`[${PLUGIN_ID}] 已加载构建 ${BUILD}`)
+  // 启动即拉取 Host 侧配置（跨设备 / 清缓存恢复）。失败静默回退本地值，不阻断加载。
+  void bootstrapServerConfig()
   if (typeof document !== 'undefined') document.documentElement.dataset.dshTideBuild = BUILD
 
   // 必须在任何读取配置/置顶状态的代码之前跑：0.4.0 换了包名，持久化键前缀
@@ -652,6 +654,17 @@ export function apply(ctx: ClientCtx): void {
         } else {
           document.body.removeAttribute('data-dsh-tide-theme')
         }
+        // 供 CSS 区分「原生底条隐藏时是否保留插件 HUD」两种口径
+        if (currentConfig.hideNativeDock) {
+          document.body.setAttribute('data-dsh-tide-hide-native-dock', '')
+        } else {
+          document.body.removeAttribute('data-dsh-tide-hide-native-dock')
+        }
+        if (currentConfig.dockStats) {
+          document.body.setAttribute('data-dsh-tide-dock-stats', '')
+        } else {
+          document.body.removeAttribute('data-dsh-tide-dock-stats')
+        }
       }
     }
     syncGate()
@@ -663,6 +676,8 @@ export function apply(ctx: ClientCtx): void {
       unsub()
       if (typeof document !== 'undefined') {
         document.body.removeAttribute('data-dsh-tide-theme')
+        document.body.removeAttribute('data-dsh-tide-hide-native-dock')
+        document.body.removeAttribute('data-dsh-tide-dock-stats')
       }
     }
   }, 'tide-theme: body gate')

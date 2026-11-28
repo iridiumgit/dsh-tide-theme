@@ -28,6 +28,12 @@ export interface SimplifyConfig {
   turnDuration: boolean
   /** 是否启用潮汐主题材质（中性蓝灰表面、清晰边界与有限浮层模糊） */
   themeOverrides: boolean
+  /** 是否隐藏 DSH 原生底部统计条（会话规模 / tok 用量 / 缓存命中） */
+  hideNativeDock: boolean
+  /** 输入框内的模型标签是否精简为「厂商前 2 字 / 模型前 2 字」 */
+  shortModelName: boolean
+  /** 是否把配置同步到 Host 侧，以便跨设备 / 跨浏览器恢复 */
+  serverEnabled: boolean
 }
 
 export const DEFAULT_SIMPLIFY_CONFIG: Readonly<SimplifyConfig> = Object.freeze({
@@ -41,7 +47,10 @@ export const DEFAULT_SIMPLIFY_CONFIG: Readonly<SimplifyConfig> = Object.freeze({
   modelControl: true,
   permissionControl: true,
   turnDuration: true,
-  themeOverrides: true
+  themeOverrides: true,
+  hideNativeDock: false,
+  shortModelName: false,
+  serverEnabled: false
 })
 
 export const CONFIG_STORAGE_KEY = 'dsh.tide-theme.config'
@@ -72,10 +81,91 @@ export function loadSimplifyConfig(): SimplifyConfig {
       modelControl: typeof parsed.modelControl === 'boolean' ? parsed.modelControl : DEFAULT_SIMPLIFY_CONFIG.modelControl,
       permissionControl: typeof parsed.permissionControl === 'boolean' ? parsed.permissionControl : DEFAULT_SIMPLIFY_CONFIG.permissionControl,
       turnDuration: typeof parsed.turnDuration === 'boolean' ? parsed.turnDuration : DEFAULT_SIMPLIFY_CONFIG.turnDuration,
-      themeOverrides: typeof parsed.themeOverrides === 'boolean' ? parsed.themeOverrides : DEFAULT_SIMPLIFY_CONFIG.themeOverrides
+      themeOverrides: typeof parsed.themeOverrides === 'boolean' ? parsed.themeOverrides : DEFAULT_SIMPLIFY_CONFIG.themeOverrides,
+      hideNativeDock: typeof parsed.hideNativeDock === 'boolean' ? parsed.hideNativeDock : DEFAULT_SIMPLIFY_CONFIG.hideNativeDock,
+      shortModelName: typeof parsed.shortModelName === 'boolean' ? parsed.shortModelName : DEFAULT_SIMPLIFY_CONFIG.shortModelName,
+      serverEnabled: typeof parsed.serverEnabled === 'boolean' ? parsed.serverEnabled : DEFAULT_SIMPLIFY_CONFIG.serverEnabled
     }
   } catch {
     return { ...DEFAULT_SIMPLIFY_CONFIG }
+  }
+}
+
+/** Host 侧配置路由地址 */
+export const SERVER_CONFIG_URL = '/api/dsh-tide-theme/config'
+const SERVER_ENABLED_KEY = 'dsh.tide-theme.server-enabled'
+
+/** 服务端同步是否启用（独立于配置本体，避免拉取失败把自己锁死） */
+export function isServerConfigEnabled(): boolean {
+  if (typeof localStorage === 'undefined') return false
+  try {
+    return localStorage.getItem(SERVER_ENABLED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** 从 Host 侧读取配置；任何失败都返回 null，不影响本地配置可用性 */
+export async function fetchServerConfig(): Promise<Partial<SimplifyConfig> | null> {
+  if (typeof fetch !== 'function') return null
+  try {
+    const res = await fetch(SERVER_CONFIG_URL, { method: 'GET', cache: 'no-store' })
+    if (!res.ok) return null
+    const data = await res.json() as { ok?: boolean; configured?: boolean; config?: unknown }
+    if (!data || data.ok === false || !data.configured) return null
+    if (typeof data.config !== 'object' || data.config === null) return null
+    return data.config as Partial<SimplifyConfig>
+  } catch {
+    return null
+  }
+}
+
+/** 把配置写回 Host 侧；返回是否成功 */
+export async function pushServerConfig(config: SimplifyConfig): Promise<boolean> {
+  if (typeof fetch !== 'function') return false
+  try {
+    const res = await fetch(SERVER_CONFIG_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ config })
+    })
+    if (!res.ok) return false
+    const data = await res.json() as { ok?: boolean }
+    return Boolean(data && data.ok !== false)
+  } catch {
+    return false
+  }
+}
+
+/** 用服务端配置覆盖本地（逐键做类型校验，脏数据不会污染默认值） */
+export function normalizeServerConfig(config: Partial<SimplifyConfig> | null): SimplifyConfig {
+  const merged: SimplifyConfig = { ...DEFAULT_SIMPLIFY_CONFIG }
+  if (!config || typeof config !== 'object') return merged
+  for (const key of Object.keys(DEFAULT_SIMPLIFY_CONFIG) as Array<keyof SimplifyConfig>) {
+    const def = DEFAULT_SIMPLIFY_CONFIG[key]
+    const val = config[key]
+    if (typeof val === typeof def) {
+      (merged as unknown as Record<string, unknown>)[key] = val
+    }
+  }
+  return merged
+}
+
+/** 启动时拉取服务端配置并落地到本地；失败静默回退本地值 */
+export async function bootstrapServerConfig(): Promise<void> {
+  if (!isServerConfigEnabled()) return
+  const remote = await fetchServerConfig()
+  if (!remote) return
+  const next = normalizeServerConfig(remote)
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      return
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(CONFIG_CHANGE_EVENT, { detail: next }))
   }
 }
 
@@ -91,9 +181,18 @@ export function saveSimplifyConfig(patch: Partial<SimplifyConfig>): SimplifyConf
       throw e
     }
   }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      if (next.serverEnabled) localStorage.setItem(SERVER_ENABLED_KEY, '1')
+      else localStorage.removeItem(SERVER_ENABLED_KEY)
+    } catch {
+      // 服务端开关写入失败不应阻断本地保存
+    }
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(CONFIG_CHANGE_EVENT, { detail: next }))
   }
+  if (isServerConfigEnabled()) void pushServerConfig(next)
   return next
 }
 
