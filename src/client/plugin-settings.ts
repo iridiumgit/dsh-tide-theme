@@ -9,7 +9,9 @@ import type { DockShared } from './dock-shared'
 import {
   type SimplifyConfig,
   useSimplifyConfig,
-  resetSimplifyConfig
+  resetSimplifyConfig,
+  pushServerConfig,
+  SERVER_ENABLED_KEY
 } from './plugin-config'
 import {
   readBindings,
@@ -202,7 +204,31 @@ export function createPluginSettings(input: DockShared | PluginSettingsOptions) 
 
     const handleToggle = (key: keyof SimplifyConfig) => {
       try {
-        updateConfig({ [key]: !config[key] })
+        const nextVal = !config[key]
+        // 「配置存服务端」是特例：打开时立即把当前配置推一次到 Host，
+        // 让用户当场知道服务端是否可写（否则要等到下次改设置才暴露问题）。
+        if (key === 'serverEnabled') {
+          if (typeof localStorage !== 'undefined') {
+            try {
+              localStorage.setItem(SERVER_ENABLED_KEY, nextVal ? '1' : '0')
+            } catch {
+              // 开关标记写入失败不应阻断配置保存
+            }
+          }
+          updateConfig({ serverEnabled: nextVal })
+          if (nextVal) {
+            void pushServerConfig({ ...config, serverEnabled: true }).then((ok) => {
+              showNotice(
+                ok ? 'success' : 'error',
+                ok ? '✓ 配置已保存到服务端' : '✗ 服务端保存失败，请确认 DSH 已重启'
+              )
+            })
+          } else {
+            showNotice('success', '✓ 已关闭服务端保存')
+          }
+          return
+        }
+        updateConfig({ [key]: nextVal })
         showNotice('success', '✓ 设置已更新并即时生效')
       } catch {
         showNotice('error', '✗ 设置保存失败：本地存储已满或不可用')

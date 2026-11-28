@@ -93,7 +93,7 @@ export function loadSimplifyConfig(): SimplifyConfig {
 
 /** Host 侧配置路由地址 */
 export const SERVER_CONFIG_URL = '/api/dsh-tide-theme/config'
-const SERVER_ENABLED_KEY = 'dsh.tide-theme.server-enabled'
+export const SERVER_ENABLED_KEY = 'dsh.tide-theme.server-enabled'
 
 /** 服务端同步是否启用（独立于配置本体，避免拉取失败把自己锁死） */
 export function isServerConfigEnabled(): boolean {
