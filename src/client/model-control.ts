@@ -109,13 +109,19 @@ export function createModelControl(props: ModelControlProps) {
     const fullLabel = name === ''
       ? t('model.placeholder')
       : (providerLabel === '' ? name : `${providerLabel} / ${name}`)
-    // 精简模型名称：厂商前 2 字符 + 模型前 2 字符，避免长名称把输入框撑变形。
+    // 模型标签三种口径，后两项互斥：
+    //   完整     → 「厂商 / 模型」
+    //   精简     → 「厂前2 / 模前2」（shortModelName）
+    //   仅模型名 → 「模型」（modelNameOnly，去掉厂商前缀）
     // 用展开运算符而非 slice(0,2)，以免截断代理对（emoji / 生僻字）。
-    const shortEnabled = config.shortModelName === true && name !== ''
+    const nameOnly = config.modelNameOnly === true && name !== ''
+    const shortEnabled = !nameOnly && config.shortModelName === true && name !== ''
     const headChars = (value: string): string => [...value].slice(0, 2).join('')
-    const modelLabel = shortEnabled
-      ? (providerLabel === '' ? headChars(name) : `${headChars(providerLabel)} / ${headChars(name)}`)
-      : fullLabel
+    const modelLabel = nameOnly
+      ? name
+      : (shortEnabled
+        ? (providerLabel === '' ? headChars(name) : `${headChars(providerLabel)} / ${headChars(name)}`)
+        : fullLabel)
     const effort = effortLabel(groups, selection, t('effort.providerDefault'), state.retainedEffort)
     const busy = state.status === 'selecting' || state.status === 'loading'
 
@@ -220,7 +226,7 @@ export function createModelControl(props: ModelControlProps) {
     // 供应商色按「有模型的供应商」在面板里的顺序取，保证同面板内不撞色。
     const orderedProviders = groups.filter((candidate) => candidate.models.length > 0)
     const providerIndex = group === undefined ? -1 : orderedProviders.findIndex((candidate) => candidate.id === group.id)
-    const modelPill = pill('model', h('span', { 'data-dsh-tide-pill-label': '', title: shortEnabled ? fullLabel : undefined }, modelLabel), providerIndex < 0 || group === undefined ? undefined : providerColor(group.id, providerIndex))
+    const modelPill = pill('model', h('span', { 'data-dsh-tide-pill-label': '', title: nameOnly || shortEnabled ? fullLabel : undefined }, modelLabel), providerIndex < 0 || group === undefined ? undefined : providerColor(group.id, providerIndex))
     const children: unknown[] = [modelPill]
 
     // 两颗 pill 之间不再插入「·」：宿主原生 seat 之间靠间距分隔，多一个符号会让

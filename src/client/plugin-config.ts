@@ -32,6 +32,8 @@ export interface SimplifyConfig {
   hideNativeDock: boolean
   /** 输入框内的模型标签是否精简为「厂商前 2 字 / 模型前 2 字」 */
   shortModelName: boolean
+  /** 输入框内的模型标签是否只显示模型名称（去掉厂商前缀）；与 shortModelName 互斥 */
+  modelNameOnly: boolean
   /** 是否把配置同步到 Host 侧，以便跨设备 / 跨浏览器恢复 */
   serverEnabled: boolean
 }
@@ -50,6 +52,7 @@ export const DEFAULT_SIMPLIFY_CONFIG: Readonly<SimplifyConfig> = Object.freeze({
   themeOverrides: true,
   hideNativeDock: false,
   shortModelName: false,
+  modelNameOnly: false,
   serverEnabled: false
 })
 
@@ -84,6 +87,7 @@ export function loadSimplifyConfig(): SimplifyConfig {
       themeOverrides: typeof parsed.themeOverrides === 'boolean' ? parsed.themeOverrides : DEFAULT_SIMPLIFY_CONFIG.themeOverrides,
       hideNativeDock: typeof parsed.hideNativeDock === 'boolean' ? parsed.hideNativeDock : DEFAULT_SIMPLIFY_CONFIG.hideNativeDock,
       shortModelName: typeof parsed.shortModelName === 'boolean' ? parsed.shortModelName : DEFAULT_SIMPLIFY_CONFIG.shortModelName,
+      modelNameOnly: typeof parsed.modelNameOnly === 'boolean' ? parsed.modelNameOnly : DEFAULT_SIMPLIFY_CONFIG.modelNameOnly,
       serverEnabled: typeof parsed.serverEnabled === 'boolean' ? parsed.serverEnabled : DEFAULT_SIMPLIFY_CONFIG.serverEnabled
     }
   } catch {
@@ -148,6 +152,10 @@ export function normalizeServerConfig(config: Partial<SimplifyConfig> | null): S
       (merged as unknown as Record<string, unknown>)[key] = val
     }
   }
+  // 与服务端语义一致：能从服务端恢复，说明该能力正在使用中
+  merged.serverEnabled = true
+  // 服务端可能存着两个互斥项同时为 true 的脏配置，恢复时收敛为精简模式
+  if (merged.shortModelName && merged.modelNameOnly) merged.modelNameOnly = false
   return merged
 }
 
@@ -173,6 +181,12 @@ export async function bootstrapServerConfig(): Promise<void> {
 export function saveSimplifyConfig(patch: Partial<SimplifyConfig>): SimplifyConfig {
   const current = loadSimplifyConfig()
   const next: SimplifyConfig = { ...current, ...patch }
+  // 「精简模型名称」与「只显示模型名称」互斥：以本次 patch 中显式开启的那个为准，
+  // 另一个自动关闭；两者都未显式开启时（如从服务端恢复脏配置）保留信息更多的精简模式。
+  if (next.shortModelName && next.modelNameOnly) {
+    if (patch.modelNameOnly === true) next.shortModelName = false
+    else next.modelNameOnly = false
+  }
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next))

@@ -116,7 +116,12 @@ const SETTING_GROUPS: SettingGroupSpec[] = [
       {
         key: 'shortModelName',
         title: '精简模型名称',
-        description: '开启后输入框内的模型标签只显示厂商前 2 个字符与模型前 2 个字符（如「Mo / De」），避免长名称把输入框撑变形；完整名称在鼠标悬停时显示。'
+        description: '开启后输入框内的模型标签只显示厂商前 2 个字符与模型前 2 个字符（如「Mo / De」），避免长名称把输入框撑变形；完整名称在鼠标悬停时显示。与「只显示模型名称」互斥，开启本项会自动关闭那一项。'
+      },
+      {
+        key: 'modelNameOnly',
+        title: '只显示模型名称',
+        description: '开启后输入框内的模型标签只显示模型名称，不显示厂商前缀；完整名称在鼠标悬停时显示。与「精简模型名称」互斥，开启本项会自动关闭那一项。'
       },
       {
         key: 'turnDuration',

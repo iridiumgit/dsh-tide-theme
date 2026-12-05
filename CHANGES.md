@@ -38,10 +38,26 @@
 
 通过新增的 `body[data-dsh-tide-dock-stats]` 属性（`syncGate` 同步）门控。
 
-### 3. 新增配置项：精简模型名称（`shortModelName`）
+### 3. 模型标签显示方式：精简模型名称（`shortModelName`）／只显示模型名称（`modelNameOnly`）
 
-输入框内的模型标签只显示厂商前 2 字符 + 模型前 2 字符（如 `Mo / De`），
-避免长名称把输入框撑变形；完整名称悬停可见。
+模型全名（如 `Model Router / DeepSeek-V4.1-Flash`）过长会把输入框撑变形。
+提供三种口径，后两种**互斥**：
+
+| 模式 | 开关 | 标签效果 |
+|---|---|---|
+| 完整 | 两个都关 | `厂商 / 模型` |
+| 精简 | `shortModelName` | `厂前2 / 模前2`（如 `Mo / De`） |
+| 仅模型名 | `modelNameOnly` | `模型`（去掉厂商前缀） |
+
+两种精简模式下，完整名称都在鼠标悬停时显示。
+
+**互斥实现落在配置层而非界面层**，因此任何写入路径都受约束：
+
+- `saveSimplifyConfig()`：合并 patch 后若两者同时为 `true`，以本次 patch 中**显式开启**的那个为准，
+  另一个自动置 `false`；两者都未显式开启时（脏配置）保留信息更多的精简模式。
+- `normalizeServerConfig()`：从服务端恢复时同样收敛，防止远端脏配置让两个开关同时亮起。
+- 标签计算处另有 `!nameOnly` 兜底，即便配置被外部改脏也不会同时生效。
+
 用 `[...value].slice(0, 2)` 而非 `slice(0, 2)`，避免截断代理对（emoji / 生僻字）。
 
 ### 4. 《会话用量与性能看板》与《选择模型》合并为单弹窗
@@ -59,9 +75,9 @@
 | 文件 | 改动 |
 |---|---|
 | `src/host/index.ts` | 新增 Host 侧配置路由 |
-| `src/client/plugin-config.ts` | 新增 3 个配置键 + 服务端同步函数 |
-| `src/client/plugin-settings.ts` | 新增 3 个设置项 |
-| `src/client/model-control.ts` | 精简模型名称 |
+| `src/client/plugin-config.ts` | 新增 4 个配置键 + 服务端同步函数 + 互斥约束 |
+| `src/client/plugin-settings.ts` | 新增 4 个设置项 |
+| `src/client/model-control.ts` | 模型标签三种口径（完整／精简／仅模型名） |
 | `src/client/index.ts` | 启动时拉取服务端配置；body 门控属性 |
 | `src/client/styles.ts` | 原生底条隐藏门控；弹窗 2 列与宽度 |
 
