@@ -4,6 +4,11 @@
 - 启动诊断：`<html data-dsh-tide-team="pending|available|unavailable">` 与一条 console.info，用于区分「宿主没提供团队服务」与「主题没装对」。
 - 修复：先前若宿主未暴露 `agentTeam` 投影，整个开关行会静默消失。
 
+## 0.9.2
+
+- 注册失败不再只进 console：失败的那一步会写进 `<html data-dsh-tide-fail="步骤名">`，用户不必开 devtools 就能报出「哪一步挂了」。
+- 起因：排查「另一台机器看不到团队开关」时，本地只有 console.error，页面侧完全无迹可查。
+
 # 本地定制说明（基于上游 v0.8.0）
 
 本仓库是 [dsh-tide-theme](https://github.com/zdt3476/dsh-tide-theme) 的**个人定制分支**

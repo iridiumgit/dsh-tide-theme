@@ -651,6 +651,11 @@ function step(label: string, run: () => void): void {
   try {
     run()
   } catch (error) {
+    // 注册失败只打 console 的话，用户侧完全看不到；同时写进 <html> 属性，
+    // 排查时一眼就能读出「哪一步挂了」，不必开 devtools。
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.dshTideFail = label
+    }
     console.error(`[${PLUGIN_ID}] ${label} 注册失败:`, error)
   }
 }
