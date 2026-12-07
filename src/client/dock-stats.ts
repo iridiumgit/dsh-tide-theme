@@ -29,12 +29,18 @@ import { useSimplifyConfig } from './plugin-config'
 
 export interface DockStatsProps {
   useProjection?: (key: string) => unknown
+  /**
+   * 内嵌模式：不弹浮层、不做定位、不 createPortal，直接把看板铺在宿主容器里。
+   * 用于模型弹窗的「会话看板」tab——那里需要的是常驻内容而不是浮层。
+   */
+  embedded?: boolean
 }
 
 export function createDockStats(shared: DockShared) {
   const { h, hooks } = shared
 
   return function DockStats(props: DockStatsProps) {
+    const embedded = props.embedded === true
     const stats = props.useProjection?.('sessionStats') as SessionStatsProjection | undefined
     const usage = props.useProjection?.('tokenUsage') as TokenUsageProjection | undefined
     const pressure = props.useProjection?.('contextPressure') as ContextPressureProjection | undefined
@@ -42,6 +48,8 @@ export function createDockStats(shared: DockShared) {
     const [config] = useSimplifyConfig(hooks)
 
     const [open, setOpen] = hooks.useState(false)
+    // 内嵌模式下看板常驻展开；trigger 与浮层在下方按 embedded 分支渲染
+    const effectiveOpen = embedded || open
     const [pos, setPos] = hooks.useState<Placement | null>(null)
     const triggerRef = hooks.useRef<HTMLButtonElement | null>(null)
     const popupRef = hooks.useRef<HTMLDivElement | null>(null)
@@ -61,6 +69,8 @@ export function createDockStats(shared: DockShared) {
     // 弹层水平居中于触发条；垂直方向浮窗边框紧贴触发条边框（无间隙）；
     // 顶部空间不足时改在触发栏下方弹出
     hooks.useEffect(() => {
+      // 内嵌模式没有浮层位置可言，跳过全部定位计算
+      if (embedded) return
       if (!open) {
         setPos(null)
         return
@@ -92,7 +102,7 @@ export function createDockStats(shared: DockShared) {
     // 首次定位时浮窗可能还没完成展开（测量到展开前的过渡尺寸），
     // 用 ResizeObserver 在浮窗真实尺寸变化后二次校正，保证边框贴合。
     hooks.useEffect(() => {
-      if (!open) return
+      if (!open || embedded) return
       const popup = popupRef.current
       const trigger = triggerRef.current
       if (popup === null || trigger === undefined || trigger === null) return
@@ -121,7 +131,7 @@ export function createDockStats(shared: DockShared) {
     }, [open])
 
     hooks.useEffect(() => {
-      if (!open) return
+      if (!open || embedded) return
       const onResize = () => setOpen(false)
       window.addEventListener('resize', onResize)
       return () => window.removeEventListener('resize', onResize)
@@ -285,7 +295,7 @@ export function createDockStats(shared: DockShared) {
     if (items.length === 0) return null
 
     // 构建展开的看板浮层内容
-    const popoverNode = open ? h('div', {
+    const popoverNode = effectiveOpen ? h('div', {
       ref: popupRef,
       role: 'dialog',
       'aria-modal': 'false',
@@ -293,7 +303,7 @@ export function createDockStats(shared: DockShared) {
       className: 'dsh-tide-stats-popover',
       'data-dsh-tide-stats-popover': '',
       'data-dsh-tide-portal-root': '',
-      style: pos ? { position: 'fixed', left: `${pos.left}px`, top: `${pos.top}px` } : { visibility: 'hidden' }
+      style: embedded ? undefined : (pos ? { position: 'fixed', left: `${pos.left}px`, top: `${pos.top}px` } : { visibility: 'hidden' })
     },
       // 头部
       h('div', { className: 'dsh-tide-stats-popover-head' },
@@ -413,6 +423,14 @@ export function createDockStats(shared: DockShared) {
         model.timingDetail ? h('div', {}, `模型总耗时 ${formatSimpleDuration(model.timingDetail.llmMs)}${model.timingDetail.toolMs > 0 ? `、工具耗时 ${formatSimpleDuration(model.timingDetail.toolMs)}` : ''}`) : null
       )
     ) : null
+
+    // 内嵌模式不 portal：portaled 节点脱离弹窗 DOM，会跑到 body 上变成游离浮层
+    if (embedded) {
+      return h('div', {
+        className: 'dsh-tide-stats-embedded',
+        'data-dsh-tide-stats-embedded': ''
+      }, popoverNode)
+    }
 
     const popoverContent = popoverNode && typeof document !== 'undefined'
       ? createPortal(popoverNode, document.body)

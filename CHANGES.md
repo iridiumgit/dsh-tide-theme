@@ -65,10 +65,42 @@
 原为两个独立弹窗，宽度差异大。合并后统一约 400px 宽，用 tab 切换「模型 / 会话看板」；
 供应商由 4 列改为 **2 列**网格，使两个 tab 的窗体宽度接近，减少切换时的尺寸跳变。
 
+看板组件新增 **内嵌模式**（`DockStatsProps.embedded`），供弹窗 tab 复用：
+
+- 跳过全部浮层定位计算（`if (embedded) return`），并跳过 resize 收起逻辑；
+- 强制常驻展开（`effectiveOpen = embedded || open`），浮层样式改为 `style: undefined`；
+- **不 createPortal**：portal 会把节点挂到 `document.body`，在弹窗里就变成游离浮层；
+- 外层包 `[data-dsh-tide-stats-embedded]`，用 CSS 抹掉浮层的定位 / 阴影 / 背景。
+
+**底部栏开启时不提供该 tab**：`dockStats` 为真时看板已常驻底栏，
+弹窗里再放一份是重复信息，还会挤掉模型列表的高度。实现为
+
+```ts
+const statsTabAvailable = config.dockStats !== true && typeof StatsEmbedded === 'function'
+const activeTab = statsTabAvailable ? popupTab : 'model'
+```
+
+tab 栏整条按 `statsTabAvailable` 条件渲染；渲染体一律用 `activeTab` 而非 `popupTab`，
+这样用户正停在看板 tab 时把底栏打开，会自动回落到模型 tab，不会停在已不存在的面板上。
+
+> 宿主注入的 `StatsEmbedded` 必须在 `createModelControl` 顶部取成局部常量
+> （`const StatsEmbedded = props.StatsEmbedded`）。直接引用 `props.StatsEmbedded`
+> 会拿到 `undefined`，tab 面板静默空白而不报错。
+
 ### 5. 修复：智能团队开关被主题覆盖
 
 新版 DSH 把「启用智能团队」放进模型配置弹窗，原主题替换了整个弹窗导致按钮消失。
-改为在合并弹窗内提供独立开关。
+改为在合并弹窗内提供独立开关（自绘胶囊，复用已有的 `.dsh-tide-switch` 样式）。
+
+- **服务获取**：必须走 `ctx.inject(['remote', 'remote.agentTeams'], ...)`。
+  该服务在 `apply` 之后的依赖解析轮次才可用，直接读 `ctx.remote.agentTeams` 恒为
+  `undefined`，表现为开关点下去毫无反应。
+- **状态来源**：`useProjection('agentTeam')`。拿不到投影就**不渲染该行**，
+  而不是渲染一颗永远点不动的开关。
+- **写入**：`setEnabled(sessionId, enabled)`，调用期间置 `pending` 并 `disabled`，
+  避免连点造成状态回跳。
+- **降级**：服务未就绪时 `setTeamEnabled` 返回 `{ ok: false, error }` 而非抛错，
+  开关表现为「点不动」，便于定位，而不是静默吞掉。
 
 ## 涉及文件
 
@@ -77,9 +109,11 @@
 | `src/host/index.ts` | 新增 Host 侧配置路由 |
 | `src/client/plugin-config.ts` | 新增 4 个配置键 + 服务端同步函数 + 互斥约束 |
 | `src/client/plugin-settings.ts` | 新增 4 个设置项 |
-| `src/client/model-control.ts` | 模型标签三种口径（完整／精简／仅模型名） |
-| `src/client/index.ts` | 启动时拉取服务端配置；body 门控属性 |
-| `src/client/styles.ts` | 原生底条隐藏门控；弹窗 2 列与宽度 |
+| `src/client/model-control.ts` | 模型标签三种口径；弹窗 tab 栏与看板 tab；智能团队开关 |
+| `src/client/dock-stats.ts` | 内嵌模式（不定位 / 不 portal / 常驻展开） |
+| `src/client/dock-control.ts` | 透传 `setTeamEnabled`、`StatsEmbedded` |
+| `src/client/index.ts` | 启动时拉取服务端配置；body 门控属性；agentTeams 注入；看板实例 |
+| `src/client/styles.ts` | 原生底条隐藏门控；弹窗 2 列与宽度；tab 栏与内嵌看板样式 |
 
 ## 构建与验证
 

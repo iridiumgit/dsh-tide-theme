@@ -1062,7 +1062,50 @@ body[data-dsh-tide-theme] [data-dsh-tide-pill]:focus-visible {
   gap: 1px;
   overflow-y: auto;
   min-height: 0;
-  max-height: min(320px, 50vh);
+  /* 两列布局下列表更矮：与看板 tab 的高度接近，切换时不跳 */
+  max-height: min(220px, 40vh);
+}
+
+/* —— 合并弹窗的 tab 栏：选择模型 / 会话看板 —— */
+[data-dsh-tide-popup-tabs] {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 6px;
+  padding: 3px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+[data-dsh-tide-popup-tabs] [data-dsh-tide-tab] {
+  flex: 1;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+[data-dsh-tide-popup-tabs] [data-dsh-tide-tab][data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+/* 内嵌模式：看板在弹窗 tab 里铺满，不沿用浮层的定位/阴影/背景 */
+[data-dsh-tide-stats-embedded] .dsh-tide-stats-popover {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: min(420px, 60vh);
+  animation: none;
+  box-shadow: none;
+  border-color: transparent;
+  padding: 4px 2px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 [data-dsh-tide-model-grid] [data-dsh-tide-item] {

@@ -28,6 +28,7 @@ import { collectUsage } from './usage-rank'
 import { readLocalUsage, recordLocalUsage } from './usage-store'
 import { withFallback } from './locale-fallback'
 import { createDockControl, createModelSeat } from './dock-control'
+import { createDockStats } from './dock-stats'
 import { createPluginSettings } from './plugin-settings'
 import { readKnownProviders, recordKnownProviders, resolveWorkspaceId } from './provider-binding'
 import { loadSimplifyConfig, onSimplifyConfigChange, bootstrapServerConfig } from './plugin-config'
@@ -40,6 +41,14 @@ const PLUGIN_ID = 'dsh-tide-theme'
 /** 构建时注入；未注入（本地直接跑源码）时回落到 dev。 */
 declare const __DSH_TIDE_BUILD__: string
 const BUILD = typeof __DSH_TIDE_BUILD__ === 'string' ? __DSH_TIDE_BUILD__ : 'dev'
+
+/**
+ * 智能体团队服务句柄。
+ *
+ * 必须通过 ctx.inject 取：该服务在 apply 之后的某次依赖解析才可用，
+ * 直接读 ctx.remote.agentTeams 恒为 undefined，开关点下去毫无反应。
+ */
+let tideAgentTeams: { setEnabled: (sessionId: string, enabled: boolean) => Promise<unknown> } | null = null
 
 interface LocaleService {
   register: (ns: string, dicts: Record<string, Record<string, string>>) => () => void
@@ -509,6 +518,8 @@ function registerDock(ctx: ClientCtx): void {
 
   // 模型与思考等级、权限按效果图放回输入框内部行动行：宿主原生就在这里预留了座位，
   // 底栏因此只留统计 HUD，不再和控件挤同一行。
+  // 内嵌模式的看板实例：模型弹窗的「会话看板」tab 直接渲染它
+  const StatsEmbedded = createDockStats(shared)
   const seatProps = (entryProps: Record<string, unknown>) => {
     return entryProps as unknown as {
       sessionId: string
@@ -522,7 +533,12 @@ function registerDock(ctx: ClientCtx): void {
     sessionId,
     directories: ctx.modelDirectories,
     remote: { permissionPresets: { catalog: () => ctx.remote.permissionPresets.catalog() } },
-    session: () => ctx.sessions?.binding(sessionId)?.session
+    session: () => ctx.sessions?.binding(sessionId)?.session,
+    // 服务尚未就绪时返回失败对象而不是抛错：开关会有「点不动」的明确表现，
+    // 比静默吞掉更有助于定位。
+    setTeamEnabled: (enabled: boolean) => tideAgentTeams
+      ? tideAgentTeams.setEnabled(sessionId, enabled)
+      : Promise.resolve({ ok: false, error: { message: 'agentTeams service unavailable' } })
   })
 
   ctx.slots.inject('conversation.input.left', () => ctx.slots.register(
@@ -534,7 +550,20 @@ function registerDock(ctx: ClientCtx): void {
       if (ref.current === null || ref.current.sessionId !== p.sessionId) {
         ref.current = {
           sessionId: p.sessionId,
-          seat: createModelSeat({ sessionId: p.sessionId, directories: p.directories, remote: p.remote, useProjection: p.useProjection, session: p.session, shared, usage, recordSelection: recordLocalUsage, workspaceId: () => workspaceId(p.sessionId) })
+          seat: createModelSeat({
+            sessionId: p.sessionId,
+            directories: p.directories,
+            remote: p.remote,
+            useProjection: p.useProjection,
+            session: p.session,
+            shared,
+            usage,
+            recordSelection: recordLocalUsage,
+            workspaceId: () => workspaceId(p.sessionId),
+            // 两项都必须传：漏传不报错，只会让团队开关与看板 tab 静默消失
+            setTeamEnabled: (p as { setTeamEnabled?: (enabled: boolean) => Promise<unknown> | unknown }).setTeamEnabled,
+            StatsEmbedded
+          })
         }
       }
       return h(ref.current.seat as never, {})
@@ -632,6 +661,11 @@ export function apply(ctx: ClientCtx): void {
   console.info(`[${PLUGIN_ID}] 已加载构建 ${BUILD}`)
   // 启动即拉取 Host 侧配置（跨设备 / 清缓存恢复）。失败静默回退本地值，不阻断加载。
   void bootstrapServerConfig()
+  // 团队开关的写入器藏在 remote.agentTeams 之下，按需注入而不是假定 apply 时就绪
+  ctx.inject(['remote', 'remote.agentTeams'], (scope) => {
+    const remote = scope.remote as { agentTeams?: typeof tideAgentTeams } | undefined
+    tideAgentTeams = remote?.agentTeams ?? null
+  })
   if (typeof document !== 'undefined') document.documentElement.dataset.dshTideBuild = BUILD
 
   // 必须在任何读取配置/置顶状态的代码之前跑：0.4.0 换了包名，持久化键前缀

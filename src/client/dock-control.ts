@@ -28,6 +28,10 @@ export interface DockHostProps {
   recordSelection?: (provider: string, model: string) => void
   /** 当前会话所属工作区 id；undefined = 无法判定，此时绑定限制不生效。 */
   workspaceId?: () => string | undefined
+  /** 智能体团队开关的写入器；undefined = 宿主未提供该能力。 */
+  setTeamEnabled?: (enabled: boolean) => Promise<unknown> | unknown
+  /** 内嵌模式的看板工厂，供模型弹窗的「会话看板」tab 使用。 */
+  StatsEmbedded?: unknown
 }
 
 export function createDockControl(props: DockHostProps) {
@@ -59,7 +63,11 @@ export function createModelSeat(props: DockHostProps) {
     shared: props.shared,
     usage: props.usage,
     recordSelection: props.recordSelection,
-    workspaceId: props.workspaceId
+    workspaceId: props.workspaceId,
+    // 这两项必须显式透传：createModelControl 内部靠 props 取，
+    // 漏传不会报错，只会让开关与看板 tab 静默不出现。
+    setTeamEnabled: props.setTeamEnabled,
+    StatsEmbedded: props.StatsEmbedded
   })
   const h = props.shared.h
   return function ModelSeat() {

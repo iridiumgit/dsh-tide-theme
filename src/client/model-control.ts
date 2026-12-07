@@ -37,6 +37,16 @@ export interface ModelControlProps {
    * 绑定限制只在能确定工作区时生效，避免误把整个选择器锁死。
    */
   workspaceId?: () => string | undefined
+  /**
+   * 智能体团队开关的服务端写入器。undefined = 宿主未提供该能力，
+   * 此时开关渲染为禁用态而不是消失（用户需要知道「有这项、但此版本不支持」）。
+   */
+  setTeamEnabled?: (enabled: boolean) => Promise<unknown> | unknown
+  /**
+   * 已内嵌模式的看板组件工厂。模型弹窗的「会话看板」tab 直接渲染它；
+   * undefined = 宿主未注入，此时不提供该 tab。
+   */
+  StatsEmbedded?: unknown
 }
 
 export function createModelControl(props: ModelControlProps) {
@@ -44,7 +54,7 @@ export function createModelControl(props: ModelControlProps) {
   const sh = props.shared
   const directory = props.directories.directoryFor(props.sessionId)
 
-  return function ModelControl() {
+  return function ModelControl(runtimeProps?: { useProjection?: (key: string) => unknown }) {
     const state = hooks.useSyncExternalStore(
       (fn) => directory.store.subscribe(fn),
       () => directory.store.getSnapshot()
@@ -64,6 +74,15 @@ export function createModelControl(props: ModelControlProps) {
     }, [])
     const [open, setOpen] = hooks.useState<'none' | 'model' | 'effort'>('none')
     const [config] = useSimplifyConfig(hooks)
+    const [popupTab, setPopupTab] = hooks.useState<'model' | 'stats'>('model')
+    const [teamPending, setTeamPending] = hooks.useState(false)
+    // 团队投影由宿主 slot 提供；拿不到就不渲染该行，而不是渲染一个永远点不动的开关
+    const useTeamProjection = runtimeProps?.useProjection ?? (props as { useProjection?: (key: string) => unknown }).useProjection
+    const teamMode = typeof useTeamProjection === 'function'
+      ? useTeamProjection('agentTeam') as { enabled: boolean } | undefined
+      : undefined
+    const setTeamEnabled = props.setTeamEnabled
+    const StatsEmbedded = props.StatsEmbedded
     const [draftEffort, setDraftEffort] = hooks.useState<string | null>(null)
     const triggerRef = hooks.useRef<HTMLElement | null>(null)
     const effortRef = hooks.useRef<HTMLElement | null>(null)
@@ -127,6 +146,7 @@ export function createModelControl(props: ModelControlProps) {
 
     const close = () => {
       setOpen('none')
+      setPopupTab('model')
       setDraftEffort(null)
     }
 
@@ -294,6 +314,13 @@ export function createModelControl(props: ModelControlProps) {
           )
         )
       }
+      // 看板 tab 的可用性由底部 HUD 决定：HUD 开着时看板已常驻底栏，
+      // 弹窗里再放一份属于重复信息，还会挤掉模型列表的高度，因此不提供该 tab。
+      const statsTabAvailable = config.dockStats !== true && typeof StatsEmbedded === 'function'
+      // 用户可能正停在看板 tab 时把 HUD 打开；此时回落模型 tab，
+      // 避免停留在一个已经不存在的面板上。
+      const activeTab: 'model' | 'stats' = statsTabAvailable ? popupTab : 'model'
+      const teamInfo = teamMode
       popupNode = h('div', {
         role: 'dialog',
         'aria-modal': 'false',
@@ -308,14 +335,84 @@ export function createModelControl(props: ModelControlProps) {
         h('span', { 'data-dsh-tide-grid-title': '' }, t('model.title')),
         visibleGroups.length === 0 ? null : h('span', { 'data-dsh-tide-grid-hint': '' }, t('model.providers', { count: visibleGroups.length }))
       ),
-      h('div', { 'data-dsh-tide-grid-columns': '' }, columns),
-      allBlocked
-        ? h('div', {
-            key: 'note-all-blocked',
-            'data-dsh-tide-note': '',
-            'data-dsh-tide-binding-empty': ''
-          }, t('model.allBlocked'))
-        : null)
+      statsTabAvailable
+        ? h('div', { 'data-dsh-tide-popup-tabs': '', role: 'tablist' },
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              'aria-selected': activeTab === 'model' ? 'true' : 'false',
+              'data-dsh-tide-tab': 'model',
+              'data-active': activeTab === 'model' ? 'true' : 'false',
+              onClick: (event: { stopPropagation: () => void }) => {
+                event.stopPropagation()
+                setPopupTab('model')
+              }
+            }, '选择模型'),
+            h('button', {
+              type: 'button',
+              role: 'tab',
+              'aria-selected': activeTab === 'stats' ? 'true' : 'false',
+              'data-dsh-tide-tab': 'stats',
+              'data-active': activeTab === 'stats' ? 'true' : 'false',
+              onClick: (event: { stopPropagation: () => void }) => {
+                event.stopPropagation()
+                setPopupTab('stats')
+              }
+            }, '会话看板')
+          )
+        : null,
+      activeTab === 'stats'
+        ? h('div', { 'data-dsh-tide-stats-tab-body': '' },
+            typeof StatsEmbedded === 'function'
+              ? h(StatsEmbedded as never, { useProjection: useTeamProjection, embedded: true })
+              : null
+          )
+        : [
+            h('div', { 'data-dsh-tide-grid-columns': '' }, columns),
+            // 智能体团队开关：宿主把官方开关放在被主题替换掉的 slot 里，
+            // 拿不到就只能自绘一颗同观感的胶囊开关。
+            teamInfo === undefined
+              ? null
+              : h('div', {
+                  'data-dsh-tide-team-row': '',
+                  style: {
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    padding: '8px 4px 2px',
+                    borderTop: '1px solid var(--dsw-alias-border-l1)',
+                    marginTop: '4px'
+                  }
+                },
+                  h('span', { 'data-dsh-tide-team-label': '' }, '启用智能体团队协作'),
+                  h('button', {
+                    type: 'button',
+                    role: 'switch',
+                    'aria-checked': teamInfo.enabled ? 'true' : 'false',
+                    'aria-label': '启用智能体团队协作',
+                    'data-dsh-tide-team-switch': '',
+                    'data-active': teamInfo.enabled ? 'true' : 'false',
+                    className: 'dsh-tide-switch',
+                    disabled: teamPending || typeof setTeamEnabled !== 'function',
+                    onClick: (event: { stopPropagation: () => void }) => {
+                      event.stopPropagation()
+                      const next = !teamInfo.enabled
+                      setTeamPending(true)
+                      Promise.resolve(setTeamEnabled ? setTeamEnabled(next) : undefined)
+                        .catch(() => {})
+                        .finally(() => setTeamPending(false))
+                    }
+                  }, h('span', { className: 'dsh-tide-switch-knob' }))
+                ),
+            allBlocked
+              ? h('div', {
+                  key: 'note-all-blocked',
+                  'data-dsh-tide-note': '',
+                  'data-dsh-tide-binding-empty': ''
+                }, t('model.allBlocked'))
+              : null
+          ])
     }
 
     // 思考等级滑块：标题行给出当前档位，轨道带填充进度，刻度文字标出全部档位。
