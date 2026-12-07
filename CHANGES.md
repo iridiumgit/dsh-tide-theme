@@ -1,3 +1,9 @@
+## 0.9.1
+
+- 智能团队开关不再依赖 agentTeam 投影存在才渲染：只要宿主能提供写入器（`remote.agentTeams`）就显示该行，读不到投影时用乐观本地状态兜住反馈，宿主回 `ok:false` 则回滚。
+- 启动诊断：`<html data-dsh-tide-team="pending|available|unavailable">` 与一条 console.info，用于区分「宿主没提供团队服务」与「主题没装对」。
+- 修复：先前若宿主未暴露 `agentTeam` 投影，整个开关行会静默消失。
+
 # 本地定制说明（基于上游 v0.8.0）
 
 本仓库是 [dsh-tide-theme](https://github.com/zdt3476/dsh-tide-theme) 的**个人定制分支**

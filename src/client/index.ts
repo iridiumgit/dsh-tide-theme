@@ -662,9 +662,16 @@ export function apply(ctx: ClientCtx): void {
   // 启动即拉取 Host 侧配置（跨设备 / 清缓存恢复）。失败静默回退本地值，不阻断加载。
   void bootstrapServerConfig()
   // 团队开关的写入器藏在 remote.agentTeams 之下，按需注入而不是假定 apply 时就绪
+  // 诊断锚点：pending = 服务还没解析出来（通常意味着本机 DSH 不提供），
+  // available / unavailable 由注入回调改写。排查「开关不见了」先看这个属性。
+  if (typeof document !== 'undefined') document.documentElement.dataset.dshTideTeam = 'pending'
   ctx.inject(['remote', 'remote.agentTeams'], (scope) => {
     const remote = scope.remote as { agentTeams?: typeof tideAgentTeams } | undefined
     tideAgentTeams = remote?.agentTeams ?? null
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.dshTideTeam = tideAgentTeams === null ? 'unavailable' : 'available'
+    }
+    console.info('[dsh-tide-theme] 智能团队服务: ' + (tideAgentTeams === null ? '不可用' : '已就绪'))
   })
   if (typeof document !== 'undefined') document.documentElement.dataset.dshTideBuild = BUILD
 

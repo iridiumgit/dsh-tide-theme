@@ -82,6 +82,12 @@ export function createModelControl(props: ModelControlProps) {
       ? useTeamProjection('agentTeam') as { enabled: boolean } | undefined
       : undefined
     const setTeamEnabled = props.setTeamEnabled
+    /**
+     * 投影缺失时（宿主的 agent-team 投影未就绪、或该版本没暴露这个 key）不能直接判死：
+     * 只要还能调到写入器，开关就该出现——否则用户看到的是「功能凭空消失」，
+     * 而真实原因只是读不到状态。此时用一次乐观本地状态兜住反馈。
+     */
+    const [teamLocal, setTeamLocal] = hooks.useState<boolean | null>(null)
     const StatsEmbedded = props.StatsEmbedded
     const [draftEffort, setDraftEffort] = hooks.useState<string | null>(null)
     const triggerRef = hooks.useRef<HTMLElement | null>(null)
@@ -321,6 +327,9 @@ export function createModelControl(props: ModelControlProps) {
       // 避免停留在一个已经不存在的面板上。
       const activeTab: 'model' | 'stats' = statsTabAvailable ? popupTab : 'model'
       const teamInfo = teamMode
+      const teamOn = teamInfo !== undefined ? teamInfo.enabled === true : teamLocal === true
+      // 有投影或有写入器，就认为这台机器提供了智能团队能力
+      const teamAvailable = teamInfo !== undefined || typeof setTeamEnabled === 'function'
       popupNode = h('div', {
         role: 'dialog',
         'aria-modal': 'false',
@@ -371,7 +380,7 @@ export function createModelControl(props: ModelControlProps) {
             h('div', { 'data-dsh-tide-grid-columns': '' }, columns),
             // 智能体团队开关：宿主把官方开关放在被主题替换掉的 slot 里，
             // 拿不到就只能自绘一颗同观感的胶囊开关。
-            teamInfo === undefined
+            !teamAvailable
               ? null
               : h('div', {
                   'data-dsh-tide-team-row': '',
@@ -389,18 +398,24 @@ export function createModelControl(props: ModelControlProps) {
                   h('button', {
                     type: 'button',
                     role: 'switch',
-                    'aria-checked': teamInfo.enabled ? 'true' : 'false',
+                    'aria-checked': teamOn ? 'true' : 'false',
                     'aria-label': '启用智能体团队协作',
                     'data-dsh-tide-team-switch': '',
-                    'data-active': teamInfo.enabled ? 'true' : 'false',
+                    'data-active': teamOn ? 'true' : 'false',
                     className: 'dsh-tide-switch',
                     disabled: teamPending || typeof setTeamEnabled !== 'function',
                     onClick: (event: { stopPropagation: () => void }) => {
                       event.stopPropagation()
-                      const next = !teamInfo.enabled
+                      const next = !teamOn
                       setTeamPending(true)
+                      setTeamLocal(next)
                       Promise.resolve(setTeamEnabled ? setTeamEnabled(next) : undefined)
-                        .catch(() => {})
+                        .then((result) => {
+                          // 宿主明确回失败时回滚乐观状态，避免显示「已开」却没真开
+                          const failed = typeof result === 'object' && result !== null && (result as { ok?: boolean }).ok === false
+                          if (failed) setTeamLocal(null)
+                        })
+                        .catch(() => setTeamLocal(null))
                         .finally(() => setTeamPending(false))
                     }
                   }, h('span', { className: 'dsh-tide-switch-knob' }))
