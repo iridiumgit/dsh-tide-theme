@@ -64,6 +64,9 @@ export function createModelSeat(props: DockHostProps) {
     usage: props.usage,
     recordSelection: props.recordSelection,
     workspaceId: props.workspaceId,
+    // 必传：模型弹窗的「会话看板」tab 与团队开关都靠它读投影；
+    // 漏传不报错——看板会因拿不到 stats 静默渲染成空面板。
+    useProjection: props.useProjection,
     // 这两项必须显式透传：createModelControl 内部靠 props 取，
     // 漏传不会报错，只会让开关与看板 tab 静默不出现。
     setTeamEnabled: props.setTeamEnabled,

@@ -9,6 +9,13 @@
 - 注册失败不再只进 console：失败的那一步会写进 `<html data-dsh-tide-fail="步骤名">`，用户不必开 devtools 就能报出「哪一步挂了」。
 - 起因：排查「另一台机器看不到团队开关」时，本地只有 console.error，页面侧完全无迹可查。
 
+## 0.9.3
+
+- **修复：模型弹窗拿不到会话投影。** `createModelSeat` 没有把 `useProjection` 传给模型控件，导致：
+  - 「启用智能体团队协作」开关在任何机器上都不会出现（`teamMode` 恒为 undefined）；
+  - 「会话看板」tab 能点开但内容为空（看板拿不到 `sessionStats` 投影直接返回 null）。
+- 本机实测（0.9.3）：底栏开 → 弹窗无 tab 栏、团队开关在且可切换；底栏关 → 两个 tab、看板正文 361 字/高 420px。
+
 # 本地定制说明（基于上游 v0.8.0）
 
 本仓库是 [dsh-tide-theme](https://github.com/zdt3476/dsh-tide-theme) 的**个人定制分支**

@@ -47,6 +47,8 @@ export interface ModelControlProps {
    * undefined = 宿主未注入，此时不提供该 tab。
    */
   StatsEmbedded?: unknown
+  /** 会话投影读取钩子（槽位注入）；缺省时团队开关与看板 tab 都会退化。 */
+  useProjection?: (key: string) => unknown
 }
 
 export function createModelControl(props: ModelControlProps) {
