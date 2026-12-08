@@ -16,6 +16,11 @@
   - 「会话看板」tab 能点开但内容为空（看板拿不到 `sessionStats` 投影直接返回 null）。
 - 本机实测（0.9.3）：底栏开 → 弹窗无 tab 栏、团队开关在且可切换；底栏关 → 两个 tab、看板正文 361 字/高 420px。
 
+## 0.9.4
+
+- 新增配置「隐藏侧栏筛选区」（`hideSidebarFilter`，默认关）：开启后整行收掉侧栏顶部的实时筛选输入框与工作区下拉，只保留「未归档 / 已归档」分页。
+- 实现走 body 属性门控（`data-dsh-tide-hide-filter` + CSS `display:none`），配置改动即时生效，不拆已插入 DOM 的宿主（避免丢焦点与输入状态）。
+
 # 本地定制说明（基于上游 v0.8.0）
 
 本仓库是 [dsh-tide-theme](https://github.com/zdt3476/dsh-tide-theme) 的**个人定制分支**

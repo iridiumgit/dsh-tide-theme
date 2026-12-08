@@ -18,6 +18,8 @@ export interface SimplifyConfig {
   sidebarTabs: boolean
   /** 侧栏是否启用工作区分组与折叠控制 */
   sidebarGrouping: boolean
+  /** 隐藏侧栏顶部的筛选输入行（含工作区分组下拉），给列表让出垂直空间。 */
+  hideSidebarFilter: boolean
   /** 侧栏未置顶文件夹默认可见数量上限（默认 5） */
   sidebarUnpinnedLimit: number
   /** 输入框左下方是否启用模型与思考等级控件 */
@@ -45,6 +47,7 @@ export const DEFAULT_SIMPLIFY_CONFIG: Readonly<SimplifyConfig> = Object.freeze({
   delegationExpandedDefault: false,
   sidebarTabs: true,
   sidebarGrouping: true,
+  hideSidebarFilter: false,
   sidebarUnpinnedLimit: 5,
   modelControl: true,
   permissionControl: true,
@@ -80,6 +83,7 @@ export function loadSimplifyConfig(): SimplifyConfig {
       delegationExpandedDefault: typeof parsed.delegationExpandedDefault === 'boolean' ? parsed.delegationExpandedDefault : DEFAULT_SIMPLIFY_CONFIG.delegationExpandedDefault,
       sidebarTabs: typeof parsed.sidebarTabs === 'boolean' ? parsed.sidebarTabs : DEFAULT_SIMPLIFY_CONFIG.sidebarTabs,
       sidebarGrouping: typeof parsed.sidebarGrouping === 'boolean' ? parsed.sidebarGrouping : DEFAULT_SIMPLIFY_CONFIG.sidebarGrouping,
+      hideSidebarFilter: typeof parsed.hideSidebarFilter === 'boolean' ? parsed.hideSidebarFilter : DEFAULT_SIMPLIFY_CONFIG.hideSidebarFilter,
       sidebarUnpinnedLimit: parseLimit(parsed.sidebarUnpinnedLimit, DEFAULT_SIMPLIFY_CONFIG.sidebarUnpinnedLimit),
       modelControl: typeof parsed.modelControl === 'boolean' ? parsed.modelControl : DEFAULT_SIMPLIFY_CONFIG.modelControl,
       permissionControl: typeof parsed.permissionControl === 'boolean' ? parsed.permissionControl : DEFAULT_SIMPLIFY_CONFIG.permissionControl,

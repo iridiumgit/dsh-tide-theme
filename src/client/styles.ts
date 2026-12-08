@@ -2298,6 +2298,11 @@ body[data-dsh-tide-theme] [data-dsh-tide-filter-host]:focus-within {
 [data-dsh-tide-sidebar-header] > span:first-child { margin-right: auto; }
 [data-dsh-tide-tabs-host] { flex: none; }
 [data-dsh-tide-native-filter] { display: none !important; }
+
+/* 「隐藏筛选区」：整行收掉（输入框 + 工作区分组下拉），不留空白占位 */
+body[data-dsh-tide-hide-filter] [data-dsh-tide-filter-host] { display: none !important; }
+/* 折叠态本来就把宿主压成 0 高度，这里一并兜住，避免留出 6px 外边距 */
+body[data-dsh-tide-hide-filter] [data-dsh-tide-filter-host] + * { margin-top: 0; }
 [data-dsh-tide-grouping] {
   appearance: none;
   flex: none;

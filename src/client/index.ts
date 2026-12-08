@@ -710,6 +710,14 @@ export function apply(ctx: ClientCtx): void {
           document.body.setAttribute('data-dsh-tide-dock-stats', '')
         } else {
           document.body.removeAttribute('data-dsh-tide-dock-stats')
+        document.body.removeAttribute('data-dsh-tide-hide-filter')
+        }
+        // 用 body 属性做门控而不是不挂载筛选区：配置改动只需切属性，
+        // 无需拆掉已插入 DOM 的宿主再重建（重建会丢焦点与输入状态）。
+        if (currentConfig.hideSidebarFilter) {
+          document.body.setAttribute('data-dsh-tide-hide-filter', '')
+        } else {
+          document.body.removeAttribute('data-dsh-tide-hide-filter')
         }
       }
     }

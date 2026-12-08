@@ -89,6 +89,11 @@ const SETTING_GROUPS: SettingGroupSpec[] = [
         description: '在侧栏顶部提供「未归档 / 已归档」双标签分页，并内置实时输入筛选框。'
       },
       {
+        key: 'hideSidebarFilter',
+        title: '隐藏侧栏筛选区',
+        description: '隐藏侧栏顶部的实时筛选输入框与工作区下拉，只保留「未归档 / 已归档」分页，给会话列表让出垂直空间。'
+      },
+      {
         key: 'sidebarGrouping',
         title: '工作区按分组管理与折叠',
         description: '支持按活跃度排序、工作区置顶（行内三点菜单）与列表折叠；折叠时所有置顶工作区仍会显示。'
